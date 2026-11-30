@@ -1,0 +1,198 @@
+<section class="space-y-5">
+  <!-- Sandbox Header & Actions -->
+  <div class="rounded-2xl border border-cyan-500/30 bg-slate-900/90 p-5 shadow-lg">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-extrabold text-cyan-300">
+            Песочница экономики (Изолированная PostgreSQL-схема sandbox)
+          </h2>
+          <span class="rounded-full bg-cyan-500/20 px-2.5 py-0.5 text-[10px] font-bold text-cyan-200">
+            NATS &amp; LIVE ИЗОЛИРОВАНЫ
+          </span>
+        </div>
+        <p class="mt-1 text-xs text-slate-400">
+          Клонируйте реальные аккаунты и остатки в вакуум, прогоняйте тестовые транзакции и проверяйте инварианты двойной записи до выкладки.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          (click)="cloneClicked.emit(false)"
+          class="rounded-xl bg-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-400"
+        >
+          Клонировать слепок Live
+        </button>
+        <button
+          type="button"
+          (click)="simulateClicked.emit('full')"
+          class="rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+        >
+          Симуляция (Полный пакет)
+        </button>
+        <button
+          type="button"
+          (click)="simulateClicked.emit('split_rounding')"
+          class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/20"
+        >
+          Тест сплита 3333/3333/3334
+        </button>
+        <button
+          type="button"
+          (click)="resetClicked.emit()"
+          class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+        >
+          Сбросить вакуум
+        </button>
+        @if (activeRealm() !== 'sandbox') {
+          <button
+            type="button"
+            (click)="switchRealmClicked.emit('sandbox')"
+            class="rounded-xl border border-cyan-400/50 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-slate-800"
+          >
+            Переключить UI в SANDBOX
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (status(); as st) {
+      <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+          <div class="text-[11px] text-slate-400">Счета / Задачи / Лоты</div>
+          <div class="mt-1 text-sm font-bold text-slate-100">
+            {{ st.accountsCount }} / {{ st.tasksCount }} / {{ st.lotsCount }}
+          </div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+          <div class="text-[11px] text-slate-400">Проводок / Записей (ltree)</div>
+          <div class="mt-1 text-sm font-bold text-slate-100">
+            {{ st.transactionsCount }} ({{ st.treeRootsCount }} веток) · {{ st.entriesCount }} записей
+          </div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+          <div class="text-[11px] text-slate-400">Инвариант двойной записи</div>
+          <div
+            class="mt-1 text-sm font-bold"
+            [class]="st.brokenTxCount === 0 && st.zeroSumOk ? 'text-emerald-400' : 'text-rose-400'"
+          >
+            {{ st.brokenTxCount === 0 && st.zeroSumOk ? 'OK (SUM = 0)' : 'НАРУШЕНИЕ!' }}
+          </div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3 sm:col-span-2">
+          <div class="text-[11px] text-slate-400">Объём валют в Sandbox</div>
+          <div class="mt-1 flex flex-wrap gap-2">
+            @for (entry of currencyEntries(st.totalsByCurrency); track entry[0]) {
+              <span class="rounded-lg bg-cyan-500/15 px-2 py-0.5 text-xs font-bold text-cyan-200">
+                {{ entry[1] }} {{ entry[0] }}
+              </span>
+            } @empty {
+              <span class="text-xs text-slate-500">Пусто (0 AP)</span>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Last Simulation Report -->
+  @if (simulation(); as sim) {
+    <div class="rounded-2xl border border-emerald-500/30 bg-slate-900/80 p-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">
+          Отчёт симуляции ({{ sim.scenario }})
+        </h3>
+        <span class="text-[11px] text-slate-400">Транзакций создано: {{ sim.createdTransactionIds.length }}</span>
+      </div>
+      <div class="mt-3 grid gap-4 md:grid-cols-2">
+        <ul class="space-y-1 text-xs text-slate-300">
+          @for (step of sim.stepsExecuted; track step) {
+            <li class="flex items-start gap-2">
+              <span class="text-emerald-400">✔</span>
+              <span>{{ step }}</span>
+            </li>
+          }
+        </ul>
+        <ul class="space-y-1 text-xs text-slate-300">
+          @for (guard of sim.negativeChecksPassed; track guard) {
+            <li class="flex items-start gap-2">
+              <span class="text-cyan-400">🛡</span>
+              <span>{{ guard }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  }
+
+  <!-- Balance Diff (Live vs Sandbox) -->
+  @if (status(); as st) {
+    <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">
+        Diff балансов: Live vs Sandbox ({{ st.diffs.length }} отличий)
+      </h3>
+      @if (st.diffs.length > 0) {
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-slate-800 text-slate-400">
+              <tr>
+                <th class="py-2 pr-4">Аккаунт</th>
+                <th class="py-2 pr-4">Валюта</th>
+                <th class="py-2 pr-4">Live</th>
+                <th class="py-2 pr-4">Sandbox</th>
+                <th class="py-2">Дельта</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70">
+              @for (item of st.diffs; track item.accountId + ':' + item.currency) {
+                <tr>
+                  <td class="py-2 pr-4 font-medium text-slate-200">
+                    {{ item.displayName }}
+                    <span class="ml-1 text-[10px] text-slate-500">({{ item.accountId }})</span>
+                  </td>
+                  <td class="py-2 pr-4 text-slate-300">{{ item.currency }}</td>
+                  <td class="py-2 pr-4 font-mono text-slate-400">{{ item.liveAmount }}</td>
+                  <td class="py-2 pr-4 font-mono text-cyan-200">{{ item.sandboxAmount }}</td>
+                  <td
+                    class="py-2 font-mono font-bold"
+                    [class]="item.delta > 0 ? 'text-emerald-400' : 'text-rose-400'"
+                  >
+                    {{ item.delta > 0 ? '+' + item.delta : item.delta }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="mt-2 text-xs text-slate-500">
+          Балансы в Sandbox сейчас полностью совпадают с Live (или вакуум ещё пуст/синхронен). Запустите симуляцию или создайте тестовую проводку в режиме SANDBOX.
+        </p>
+      }
+    </div>
+  }
+
+  <!-- Side-by-Side Trees -->
+  <div class="grid gap-5 xl:grid-cols-2">
+    <div class="rounded-2xl border border-amber-500/25 bg-slate-900/60 p-4">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+          Боевое дерево (LIVE)
+        </h3>
+        <span class="text-[11px] text-slate-400">{{ liveTree().length }} веток</span>
+      </div>
+      <lemon-economy-tx-tree [nodes]="liveTree()" />
+    </div>
+
+    <div class="rounded-2xl border border-cyan-500/35 bg-slate-900/60 p-4">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+          Соседнее дерево в вакууме (SANDBOX)
+        </h3>
+        <span class="text-[11px] text-slate-400">{{ sandboxTree().length }} веток</span>
+      </div>
+      <lemon-economy-tx-tree [nodes]="sandboxTree()" />
+    </div>
+  </div>
+</section>

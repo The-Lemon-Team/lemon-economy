@@ -1,0 +1,135 @@
+<div
+  appModalOverlay
+  (dismissed)="close()"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="economy-modal-title"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+>
+  <div class="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+    <header class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <h2 id="economy-modal-title" class="text-sm font-bold text-white">
+        @switch (kind()) {
+          @case ('TX') { Новая транзакция / Сплит в дерево }
+          @case ('TASK') { Новая задача на витрину Башни }
+          @case ('LOT') { Выставить лот Башни }
+          @case ('ACHIEVEMENT') { Выдать достижение }
+          @case ('ASSET') { Прикрепить ассет к Башне }
+        }
+      </h2>
+      <button
+        type="button"
+        (click)="close()"
+        class="rounded-lg px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+      >
+        ✕
+      </button>
+    </header>
+
+    <form (ngSubmit)="submit()" class="mt-4 space-y-3 text-xs">
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block">
+          <span class="text-slate-400">Башня</span>
+          <select [(ngModel)]="tower" name="tower" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white">
+            <option value="GENESIS">GENESIS (Эмитент)</option>
+            <option value="EARTH">EARTH (Земля)</option>
+            <option value="WATER">WATER (Вода)</option>
+            <option value="FIRE">FIRE (Огонь)</option>
+            <option value="AIR">AIR (Воздух)</option>
+          </select>
+        </label>
+        @if (kind() === 'TX' || kind() === 'TASK' || kind() === 'LOT') {
+          <label class="block">
+            <span class="text-slate-400">Сумма / Валюта</span>
+            <div class="mt-1 flex gap-1.5">
+              <input [(ngModel)]="amount" name="amount" type="number" min="1" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white" />
+              <select [(ngModel)]="currency" name="currency" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-white">
+                <option value="AP">AP</option>
+                <option value="GAP">GAP</option>
+                <option value="FP">FP</option>
+                <option value="CLAY">CLAY</option>
+                <option value="DEW">DEW</option>
+                <option value="EMBER">EMBER</option>
+                <option value="BREEZE">BREEZE</option>
+              </select>
+            </div>
+          </label>
+        }
+      </div>
+
+      @if (kind() === 'TX') {
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block">
+            <span class="text-slate-400">Тип проводки</span>
+            <select [(ngModel)]="txKind" name="txKind" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white">
+              <option value="SPLIT">SPLIT</option>
+              <option value="REWARD">REWARD</option>
+              <option value="TRANSFER">TRANSFER</option>
+              <option value="MINT">MINT</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="text-slate-400">Откуда (счёт)</span>
+            <input [(ngModel)]="fromAccountId" name="fromAccountId" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white" />
+          </label>
+        </div>
+
+        <label class="block">
+          <span class="text-slate-400">Родительская транзакция в дереве (опционально)</span>
+          <select [(ngModel)]="parentTxId" name="parentTxId" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white">
+            <option value="">Новый корень дерева</option>
+            @for (tx of recentTransactions(); track tx.id) {
+              <option [value]="tx.id">{{ tx.kind }} · {{ tx.amount }} {{ tx.currency }} · {{ tx.reason || tx.id }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="block">
+          <span class="text-slate-400">Участники сплита (actorId:bps через запятую)</span>
+          <input [(ngModel)]="participantsRaw" name="participantsRaw" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white" />
+        </label>
+
+        <label class="block">
+          <span class="text-slate-400">Причина</span>
+          <input [(ngModel)]="reason" name="reason" placeholder="Например: сплит за Vibe-Roomer" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white" />
+        </label>
+      } @else {
+        <label class="block">
+          <span class="text-slate-400">Название</span>
+          <input [(ngModel)]="title" name="title" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white" />
+        </label>
+        <label class="block">
+          <span class="text-slate-400">Описание</span>
+          <textarea [(ngModel)]="description" name="description" rows="2" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white"></textarea>
+        </label>
+
+        @if (kind() === 'ACHIEVEMENT') {
+          <label class="block">
+            <span class="text-slate-400">Получатели (actorId через запятую)</span>
+            <input [(ngModel)]="recipientsRaw" name="recipientsRaw" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white" />
+          </label>
+          <label class="block">
+            <span class="text-slate-400">URL / SVG картинки</span>
+            <input [(ngModel)]="imageUrl" name="imageUrl" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white" />
+          </label>
+        }
+
+        @if (kind() === 'ASSET') {
+          <label class="block">
+            <span class="text-slate-400">URL медиа-ассета</span>
+            <input [(ngModel)]="mediaUrl" name="mediaUrl" placeholder="https://cdn.example.com/media/..." class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white" />
+          </label>
+        }
+      }
+
+      <footer class="flex justify-end gap-2 border-t border-slate-800 pt-3">
+        <button type="button" (click)="close()" class="rounded-lg bg-slate-800 px-3 py-1.5 font-semibold text-slate-300 hover:bg-slate-700">
+          Отмена
+        </button>
+        <button type="submit" class="rounded-lg bg-amber-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-amber-400">
+          Сохранить
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,267 @@
+<section
+  class="flex flex-col rounded-2xl border bg-slate-900/85 p-4 shadow-xl backdrop-blur"
+  [class]="accentBorderClass()"
+>
+  <!-- Card Header -->
+  <header class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800 pb-3">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2">
+        <span class="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+          {{ card().towerElement }}
+        </span>
+        <span
+          class="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+          [class]="card().isOpen ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'"
+        >
+          {{ card().isOpen ? 'ОТКРЫТО' : 'ЗАКРЫТО' }}
+        </span>
+      </div>
+      <h3 class="mt-1.5 text-sm font-bold text-white">{{ card().title }}</h3>
+      <p class="text-[11px] text-slate-400">{{ card().subtitle }}</p>
+    </div>
+
+    <div class="flex flex-wrap gap-1.5">
+      @for (entry of currencyList(); track entry[0]) {
+        <div class="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1 text-right">
+          <div class="text-xs font-bold text-amber-200">{{ entry[1] }} {{ entry[0] }}</div>
+          <div class="text-[9px] text-slate-400">
+            своих {{ card().ownBalances[entry[0]] || 0 }} · герои {{ card().membersBalances[entry[0]] || 0 }}
+          </div>
+        </div>
+      }
+      @if (currencyList().length === 0) {
+        <div class="rounded-lg border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-xs text-slate-400">
+          0 AP
+        </div>
+      }
+    </div>
+  </header>
+
+  <!-- Compact Navigation Tabs -->
+  <nav class="mt-3 flex flex-wrap gap-1 border-b border-slate-800 pb-2 text-[11px]">
+    <button
+      type="button"
+      (click)="setTab('OVERVIEW')"
+      class="rounded-lg px-2 py-1 font-medium transition"
+      [class]="activeTab() === 'OVERVIEW' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:bg-slate-800'"
+    >
+      Герои ({{ card().memberAccounts.length }})
+    </button>
+    <button
+      type="button"
+      (click)="setTab('TREE')"
+      class="rounded-lg px-2 py-1 font-medium transition"
+      [class]="activeTab() === 'TREE' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:bg-slate-800'"
+    >
+      Дерево ({{ card().recentTransactionsCount }})
+    </button>
+    <button
+      type="button"
+      (click)="setTab('TASKS')"
+      class="rounded-lg px-2 py-1 font-medium transition"
+      [class]="activeTab() === 'TASKS' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:bg-slate-800'"
+    >
+      Витрина задач ({{ card().tasks.length }})
+    </button>
+    <button
+      type="button"
+      (click)="setTab('LOTS')"
+      class="rounded-lg px-2 py-1 font-medium transition"
+      [class]="activeTab() === 'LOTS' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:bg-slate-800'"
+    >
+      Лоты ({{ card().lots.length }})
+    </button>
+    <button
+      type="button"
+      (click)="setTab('ACHIEVEMENTS')"
+      class="rounded-lg px-2 py-1 font-medium transition"
+      [class]="activeTab() === 'ACHIEVEMENTS' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:bg-slate-800'"
+    >
+      Ачивки ({{ card().achievements.length }})
+    </button>
+    <button
+      type="button"
+      (click)="setTab('ASSETS')"
+      class="rounded-lg px-2 py-1 font-medium transition"
+      [class]="activeTab() === 'ASSETS' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:bg-slate-800'"
+    >
+      Ассеты ({{ card().assets.length }})
+    </button>
+    <button
+      type="button"
+      (click)="setTab('TIMELINES')"
+      class="rounded-lg px-2 py-1 font-medium transition"
+      [class]="activeTab() === 'TIMELINES' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:bg-slate-800'"
+    >
+      TimeLines ({{ timelineNotes().length }})
+    </button>
+  </nav>
+
+  <!-- Active Tab Body -->
+  <div class="mt-3 flex-1 space-y-2">
+    @if (activeTab() === 'OVERVIEW') {
+      <div class="grid gap-2 sm:grid-cols-2">
+        @for (member of card().memberAccounts; track member.id) {
+          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-100">{{ member.displayName }}</span>
+              <span class="text-[10px] text-slate-400">{{ member.workstationUser || 'ПК-1' }}</span>
+            </div>
+            @if (member.roleLabel) {
+              <div class="mt-0.5 text-[10px] text-slate-400 truncate">{{ member.roleLabel }}</div>
+            }
+            <div class="mt-1.5 flex flex-wrap gap-1">
+              <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                AP: {{ member.balances['AP'] || 0 }}
+              </span>
+              @if (member.balances['GAP']) {
+                <span class="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                  GAP: {{ member.balances['GAP'] }}
+                </span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+      <div class="flex flex-wrap gap-2 pt-2">
+        <button
+          type="button"
+          (click)="quickSplitClicked.emit(card().towerElement)"
+          class="rounded-lg bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/30"
+        >
+          + Проводка / Сплит
+        </button>
+        <button
+          type="button"
+          (click)="addTaskClicked.emit(card().towerElement)"
+          class="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+        >
+          + Задача
+        </button>
+      </div>
+    }
+
+    @if (activeTab() === 'TREE') {
+      <lemon-economy-tx-tree [nodes]="card().transactionsTree" />
+    }
+
+    @if (activeTab() === 'TASKS') {
+      <div class="flex justify-end">
+        <button
+          type="button"
+          (click)="addTaskClicked.emit(card().towerElement)"
+          class="rounded-lg bg-indigo-500/20 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/30"
+        >
+          + Добавить задание
+        </button>
+      </div>
+      <div class="max-h-72 space-y-2 overflow-y-auto pr-1">
+        @for (t of card().tasks; track t.id) {
+          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-xs">
+            <div class="flex items-start justify-between gap-2">
+              <span class="font-semibold text-slate-100">{{ t.title }}</span>
+              <span class="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                {{ t.rewardAmount }} {{ t.currency }}
+              </span>
+            </div>
+            <div class="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
+              <span>{{ t.status }}</span>
+              @if (t.assigneeActorId) {
+                <span>· {{ t.assigneeActorId }}</span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    @if (activeTab() === 'LOTS') {
+      <div class="flex justify-end">
+        <button
+          type="button"
+          (click)="addLotClicked.emit(card().towerElement)"
+          class="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30"
+        >
+          + Выставить лот
+        </button>
+      </div>
+      <div class="space-y-2">
+        @for (lot of card().lots; track lot.id) {
+          <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-xs">
+            <div>
+              <div class="font-semibold text-slate-100">{{ lot.title }}</div>
+              <div class="text-[10px] text-slate-400">{{ lot.kind }} · {{ lot.status }}</div>
+            </div>
+            <button
+              type="button"
+              (click)="purchaseLotClicked.emit(lot.id)"
+              class="rounded-lg bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/30"
+            >
+              {{ lot.priceAmount }} {{ lot.currency }}
+            </button>
+          </div>
+        }
+        @if (card().lots.length === 0) {
+          <div class="text-xs text-slate-400">Лотов от башни пока нет.</div>
+        }
+      </div>
+    }
+
+    @if (activeTab() === 'ACHIEVEMENTS') {
+      <div class="flex justify-end">
+        <button
+          type="button"
+          (click)="awardAchievementClicked.emit(card().towerElement)"
+          class="rounded-lg bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/30"
+        >
+          + Выдать ачивку
+        </button>
+      </div>
+      <lemon-economy-achievements [achievements]="card().achievements" />
+    }
+
+    @if (activeTab() === 'ASSETS') {
+      <div class="flex justify-end">
+        <button
+          type="button"
+          (click)="attachAssetClicked.emit(card().towerElement)"
+          class="rounded-lg bg-cyan-500/20 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/30"
+        >
+          + Прикрепить ассет
+        </button>
+      </div>
+      <div class="grid gap-2 sm:grid-cols-2">
+        @for (asset of card().assets; track asset.id) {
+          <a
+            [href]="asset.mediaUrl"
+            target="_blank"
+            rel="noopener"
+            class="block rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 hover:border-cyan-400/50"
+          >
+            <div class="text-xs font-semibold text-cyan-200">{{ asset.title }}</div>
+            <div class="text-[10px] text-slate-400">{{ asset.kind }}</div>
+          </a>
+        }
+        @if (card().assets.length === 0) {
+          <div class="text-xs text-slate-400">Медиа-ассеты башни пока не прикреплены.</div>
+        }
+      </div>
+    }
+
+    @if (activeTab() === 'TIMELINES') {
+      <div class="max-h-72 space-y-2 overflow-y-auto pr-1">
+        @for (note of timelineNotes(); track note.id) {
+          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-xs">
+            <div class="font-medium text-slate-100">{{ note.title }}</div>
+            <div class="mt-0.5 text-[10px] text-slate-400">
+              {{ note.actorName || 'Совет' }} · {{ note.dateKey }} {{ note.time }}
+            </div>
+          </div>
+        }
+        @if (timelineNotes().length === 0) {
+          <div class="text-xs text-slate-400">Связанные заметки TimeLines появятся здесь.</div>
+        }
+      </div>
+    }
+  </div>
+</section>
