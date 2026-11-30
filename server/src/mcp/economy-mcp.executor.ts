@@ -53,19 +53,35 @@ export const ECONOMY_MCP_TOOLS = [
     },
   },
   {
-    name: 'space_create_task',
-    description: 'Add a task to the Emitter or Tower showcase in lemon-space.',
+    name: 'space_next_task_id',
+    description: 'Allocate/preview the next sequential bounty-<N>-<slug> ID from the authoritative lemon-economy registry.',
     inputSchema: {
       type: 'object',
       properties: {
         realm: REALM_PROPERTY,
+        title: { type: 'string', description: 'Optional task title or slug to embed in the generated ID.' },
+      },
+    },
+  },
+  {
+    name: 'space_create_task',
+    description: 'Add a task to the Emitter or Tower showcase in lemon-space (auto-generates sequential bounty-<N> ID when id is omitted).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        realm: REALM_PROPERTY,
+        id: { type: 'string' },
         title: { type: 'string' },
         description: { type: 'string' },
         towerElement: { type: 'string', enum: ['GENESIS', 'EARTH', 'WATER', 'FIRE', 'AIR'] },
         rewardAmount: { type: 'number' },
         currency: { type: 'string', enum: ['AP', 'GAP', 'FP', 'CLAY', 'DEW', 'EMBER', 'BREEZE'] },
+        rewards: { type: 'array', items: { type: 'object' } },
+        status: { type: 'string', enum: ['OPEN', 'IN_PROGRESS', 'UNDER_REVIEW'] },
         assigneeActorId: { type: 'string' },
         participants: { type: 'array', items: { type: 'string' } },
+        sourceBoardId: { type: 'string' },
+        sourceNoteId: { type: 'string' },
       },
       required: ['title'],
     },
@@ -244,6 +260,8 @@ export class EconomyMcpExecutor {
               return this.space.getTowerCard(String(payload.tower || 'GENESIS').toUpperCase() as TowerElement);
             case 'economy_record_transaction':
               return this.ledger.recordTransaction(payload as any);
+            case 'space_next_task_id':
+              return this.space.getNextBountyId(payload.title);
             case 'space_create_task':
               return this.space.upsertTask(payload as any);
             case 'space_publish_lot':
