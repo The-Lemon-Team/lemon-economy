@@ -1,0 +1,13 @@
+{
+  "name": "@lemon/economy-sdk",
+  "version": "0.1.0",
+  "description": "Shared TypeScript types, transaction tree builder, and HTTP/SSE client for Lemon Economy",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.2"
+  }
+}
