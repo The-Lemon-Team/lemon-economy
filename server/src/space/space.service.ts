@@ -24,6 +24,44 @@ import {
 import { INITIAL_ACHIEVEMENTS_SEED, TOWER_DEFINITIONS } from '../economy/economy.seed';
 import { LedgerService } from '../economy/ledger.service';
 
+const BOUNTY_ID_ADVISORY_LOCK_KEY = 7703020;
+
+const CYRILLIC_TRANSLIT: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'zh',
+  з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o',
+  п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts',
+  ч: 'ch', ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu',
+  я: 'ya',
+};
+
+function toBountySlug(input?: string): string {
+  const transliterated = (input || '')
+    .toLowerCase()
+    .split('')
+    .map((ch) => CYRILLIC_TRANSLIT[ch] ?? ch)
+    .join('');
+  return (
+    transliterated
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48)
+      .replace(/-+$/g, '') || 'task'
+  );
+}
+
+function computeNextBountyNumber(ids: Iterable<string>): number {
+  let maxNum = 0;
+  for (const rawId of ids) {
+    const match = /^bounty-(\d+)(?:-|$)/i.exec(String(rawId || '').trim());
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return maxNum + 1;
+}
+
 interface SpaceMemoryStore {
   tasks: Map<string, SpaceTaskView>;
   lots: Map<string, SpaceLotView>;
@@ -243,11 +281,40 @@ export class SpaceService implements OnModuleInit {
     return res.rows.map((r) => this.mapTaskRow(r));
   }
 
+  async getNextBountyId(titleOrSlug?: string): Promise<{ nextNumber: number; id: string }> {
+    const slug = toBountySlug(titleOrSlug);
+    if (!this.db.isAvailable) {
+      const nextNumber = computeNextBountyNumber(this.mem.tasks.keys());
+      return { nextNumber, id: `bounty-${nextNumber}-${slug}` };
+    }
+    const res = await this.db.query<{ id: string }>(`SELECT id FROM space_tasks`);
+    const nextNumber = computeNextBountyNumber(res.rows.map((r) => r.id));
+    return { nextNumber, id: `bounty-${nextNumber}-${slug}` };
+  }
+
   async upsertTask(dto: CreateSpaceTaskDto): Promise<SpaceTaskView> {
-    const id = dto.id?.trim() || `task-${crypto.randomUUID().slice(0, 10)}`;
+    const explicitId = dto.id?.trim();
     const now = new Date().toISOString();
-    const rewardAmount = Math.max(0, Math.floor(Number(dto.rewardAmount ?? 0)));
-    const currency = dto.currency || 'AP';
+    const normalizedRewards = Array.isArray(dto.rewards)
+      ? dto.rewards
+          .map((r) => ({
+            currency: r.currency,
+            amount: Math.max(0, Math.floor(Number(r.amount ?? 0))),
+          }))
+          .filter((r) => r.amount > 0)
+      : [];
+    const primaryReward = normalizedRewards[0];
+    const rewardAmount =
+      dto.rewardAmount !== undefined
+        ? Math.max(0, Math.floor(Number(dto.rewardAmount)))
+        : (primaryReward?.amount ?? 0);
+    const currency = dto.currency || primaryReward?.currency || 'AP';
+    const rewards =
+      normalizedRewards.length > 0
+        ? normalizedRewards
+        : rewardAmount > 0
+          ? [{ currency, amount: rewardAmount }]
+          : [];
     const steps = (dto.steps ?? []).map((s, i) => ({
       stepId: s.stepId || `step-${i + 1}`,
       title: s.title,
@@ -255,7 +322,7 @@ export class SpaceService implements OnModuleInit {
       assigneeActorId: s.assigneeActorId ?? null,
     }));
 
-    const task: SpaceTaskView = {
+    const buildTask = (id: string): SpaceTaskView => ({
       id,
       title: dto.title,
       description: dto.description ?? null,
@@ -263,54 +330,72 @@ export class SpaceService implements OnModuleInit {
       issuer: 'genesis-emitter',
       rewardAmount,
       currency,
-      rewards: rewardAmount > 0 ? [{ currency, amount: rewardAmount }] : [],
-      status: 'OPEN',
+      rewards,
+      status: dto.status ?? 'OPEN',
       assigneeActorId: dto.assigneeActorId ?? null,
       participants: dto.participants ?? [],
       steps,
       retainedByEmitter: true,
       projectSlug: dto.projectSlug || 'lemon-space',
-      sourceBoardId: null,
-      sourceNoteId: null,
+      sourceBoardId: dto.sourceBoardId ?? null,
+      sourceNoteId: dto.sourceNoteId ?? null,
       createdAt: now,
       updatedAt: now,
       completedAt: null,
-    };
+    });
 
+    let task: SpaceTaskView;
     if (!this.db.isAvailable) {
+      const id = explicitId || (await this.getNextBountyId(dto.title)).id;
+      task = buildTask(id);
       this.mem.tasks.set(id, task);
     } else {
-      await this.db.query(
-        `INSERT INTO space_tasks
-         (id, title, description, tower_element, issuer, reward_amount, currency, rewards, status, assignee_actor_id, participants, steps, retained_by_emitter, project_slug)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11::jsonb, $12::jsonb, TRUE, $13)
-         ON CONFLICT (id) DO UPDATE SET
-           title = EXCLUDED.title,
-           description = COALESCE(EXCLUDED.description, space_tasks.description),
-           tower_element = COALESCE(EXCLUDED.tower_element, space_tasks.tower_element),
-           reward_amount = EXCLUDED.reward_amount,
-           currency = EXCLUDED.currency,
-           rewards = EXCLUDED.rewards,
-           assignee_actor_id = COALESCE(EXCLUDED.assignee_actor_id, space_tasks.assignee_actor_id),
-           participants = EXCLUDED.participants,
-           steps = EXCLUDED.steps,
-           updated_at = NOW()`,
-        [
-          task.id,
-          task.title,
-          task.description,
-          task.towerElement,
-          task.issuer,
-          task.rewardAmount,
-          task.currency,
-          JSON.stringify(task.rewards),
-          task.status,
-          task.assigneeActorId,
-          JSON.stringify(task.participants),
-          JSON.stringify(task.steps),
-          task.projectSlug,
-        ],
-      );
+      task = await this.db.withTransaction(async (client) => {
+        let resolvedId = explicitId;
+        if (!resolvedId) {
+          await client.query(`SELECT pg_advisory_xact_lock($1)`, [BOUNTY_ID_ADVISORY_LOCK_KEY]);
+          const idRes = await client.query<{ id: string }>(`SELECT id FROM space_tasks`);
+          const nextNumber = computeNextBountyNumber(idRes.rows.map((r) => r.id));
+          resolvedId = `bounty-${nextNumber}-${toBountySlug(dto.title)}`;
+        }
+        const nextTask = buildTask(resolvedId);
+        await client.query(
+          `INSERT INTO space_tasks
+           (id, title, description, tower_element, issuer, reward_amount, currency, rewards, status, assignee_actor_id, participants, steps, retained_by_emitter, project_slug, source_board_id, source_note_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11::jsonb, $12::jsonb, TRUE, $13, $14, $15)
+           ON CONFLICT (id) DO UPDATE SET
+             title = EXCLUDED.title,
+             description = COALESCE(EXCLUDED.description, space_tasks.description),
+             tower_element = COALESCE(EXCLUDED.tower_element, space_tasks.tower_element),
+             reward_amount = EXCLUDED.reward_amount,
+             currency = EXCLUDED.currency,
+             rewards = EXCLUDED.rewards,
+             assignee_actor_id = COALESCE(EXCLUDED.assignee_actor_id, space_tasks.assignee_actor_id),
+             participants = EXCLUDED.participants,
+             steps = EXCLUDED.steps,
+             source_board_id = COALESCE(EXCLUDED.source_board_id, space_tasks.source_board_id),
+             source_note_id = COALESCE(EXCLUDED.source_note_id, space_tasks.source_note_id),
+             updated_at = NOW()`,
+          [
+            nextTask.id,
+            nextTask.title,
+            nextTask.description,
+            nextTask.towerElement,
+            nextTask.issuer,
+            nextTask.rewardAmount,
+            nextTask.currency,
+            JSON.stringify(nextTask.rewards),
+            nextTask.status,
+            nextTask.assigneeActorId,
+            JSON.stringify(nextTask.participants),
+            JSON.stringify(nextTask.steps),
+            nextTask.projectSlug,
+            nextTask.sourceBoardId,
+            nextTask.sourceNoteId,
+          ],
+        );
+        return nextTask;
+      });
     }
 
     this.bus.emit('space', 'task_created', { task }, task.towerElement, task.projectSlug);

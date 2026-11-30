@@ -16,6 +16,11 @@ const CURRENCY_MAP: Record<string, EconomyCurrency> = {
   BREEZE: 'BREEZE',
 };
 
+const LEGACY_TASK_ID_ALIASES: Record<string, string> = {
+  // Resolved #29 collision: skills portfolio kept #29; visual cards moved to #34.
+  'bounty-29-ansy-alisa-visual-cards-and-vibe-art': 'bounty-34-ansy-alisa-visual-cards-and-vibe-art',
+};
+
 export interface ShardImportReport {
   sourceUrl: string;
   flowsScanned: number;
@@ -80,14 +85,17 @@ export class SpaceShardMigratorService {
         }
       }
 
-      // 2. Import Emitter tasks idempotently
+      // 2. Import missing Emitter tasks without overwriting authoritative :3020 state
       if (Array.isArray(proj.emitterTasks)) {
+        const existingIds = new Set((await this.space.listTasks()).map((task) => task.id));
         for (const t of proj.emitterTasks) {
           if (!t?.taskId) continue;
+          const canonicalId = LEGACY_TASK_ID_ALIASES[t.taskId] ?? t.taskId;
+          if (existingIds.has(canonicalId)) continue;
           const currency = CURRENCY_MAP[String(t.currency || 'ancient_point')] ?? 'AP';
           const created = await this.space.upsertTask({
-            id: t.taskId,
-            title: t.title || t.taskId,
+            id: canonicalId,
+            title: t.title || canonicalId,
             towerElement: (t.claimedByTower as TowerElement) || 'GENESIS',
             rewardAmount: Number(t.reward ?? 0),
             currency,
@@ -102,6 +110,7 @@ export class SpaceShardMigratorService {
               towerElement: (t.claimedByTower as TowerElement) || undefined,
             });
           }
+          existingIds.add(canonicalId);
           tasksImported++;
         }
       }

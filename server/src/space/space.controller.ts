@@ -33,6 +33,13 @@ export class SpaceController {
     return this.space.getTowerCard(tower.toUpperCase() as TowerElement);
   }
 
+  @Get('tasks/next-id')
+  @ApiOperation({ summary: 'Preview next sequential Bounty ID from authoritative :3020 registry' })
+  @ApiQuery({ name: 'title', required: false })
+  getNextTaskId(@Query('title') title?: string) {
+    return this.space.getNextBountyId(title);
+  }
+
   @Get('tasks')
   @ApiOperation({ summary: 'List tasks from Emitter and Tower showcases' })
   @ApiQuery({ name: 'towerElement', required: false })

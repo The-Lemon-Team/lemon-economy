@@ -185,6 +185,17 @@ export class CreateAccountDto {
   roleLabel?: string;
 }
 
+export class TaskRewardItemDto {
+  @ApiProperty({ enum: CURRENCIES })
+  @IsIn(CURRENCIES)
+  currency: (typeof CURRENCIES)[number];
+
+  @ApiProperty({ minimum: 0 })
+  @IsNumber()
+  @Min(0)
+  amount: number;
+}
+
 export class CreateSpaceTaskDto {
   @ApiPropertyOptional()
   @IsOptional()
@@ -216,6 +227,18 @@ export class CreateSpaceTaskDto {
   @IsIn(CURRENCIES)
   currency?: (typeof CURRENCIES)[number];
 
+  @ApiPropertyOptional({ type: [TaskRewardItemDto], description: 'Optional multi-currency reward breakdown' })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => TaskRewardItemDto)
+  rewards?: TaskRewardItemDto[];
+
+  @ApiPropertyOptional({ enum: ['OPEN', 'IN_PROGRESS', 'UNDER_REVIEW'] })
+  @IsOptional()
+  @IsIn(['OPEN', 'IN_PROGRESS', 'UNDER_REVIEW'])
+  status?: 'OPEN' | 'IN_PROGRESS' | 'UNDER_REVIEW';
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -235,6 +258,16 @@ export class CreateSpaceTaskDto {
   @IsOptional()
   @IsString()
   projectSlug?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  sourceBoardId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  sourceNoteId?: string;
 }
 
 export class UpdateSpaceTaskStatusDto {

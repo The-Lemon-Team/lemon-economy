@@ -297,3 +297,91 @@ test('LedgerService routes GENESIS partial-BPS reserve, splits across towers by 
     assert.equal(payout.entries.find((e) => e.accountId === 'acc:char:actor-yunosha')?.balanceAfter, 450);
   });
 });
+
+test('SpaceService persists multi-currency rewards & source links and SpaceShardMigrator preserves :3020 SSoT', async () => {
+  const { space, ledger, mcp } = createFixture();
+  const migrator = new SpaceShardMigratorService(ledger, space);
+
+  const created = await space.upsertTask({
+    id: 'bounty-32-timelines-chat-windows-desktop',
+    title: 'timelines-chat',
+    towerElement: 'GENESIS',
+    rewards: [
+      { currency: 'AP', amount: 2200 },
+      { currency: 'GAP', amount: 400 },
+    ],
+    status: 'IN_PROGRESS',
+    assigneeActorId: 'actor-alisa',
+    participants: ['actor-alisa', 'actor-ginny'],
+    sourceBoardId: 'board-lemon-space',
+    sourceNoteId: 'note-1795988002235-pest',
+  });
+  assert.equal(created.status, 'IN_PROGRESS');
+  assert.equal(created.rewardAmount, 2200);
+  assert.equal(created.rewards.length, 2);
+  assert.equal(created.sourceBoardId, 'board-lemon-space');
+  assert.equal(created.sourceNoteId, 'note-1795988002235-pest');
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify([
+        {
+          id: 'flow-emitter',
+          name: 'Emitter',
+          config: { cardRole: 'EMITTER_MINT_AND_REGISTRY' },
+          state: {
+            projectionState: {
+              emitterTasks: [
+                {
+                  taskId: 'bounty-29-ansy-alisa-visual-cards-and-vibe-art',
+                  title: 'Visual cards',
+                  reward: 1800,
+                  currency: 'ancient_point',
+                  status: 'IN_PROGRESS',
+                  claimedByTower: 'FIRE',
+                  assigneeActorId: 'actor-ansy',
+                },
+                {
+                  taskId: 'bounty-32-timelines-chat-windows-desktop',
+                  title: 'Stale overwrite attempt',
+                  reward: 999,
+                  currency: 'ancient_point',
+                  status: 'OPEN',
+                },
+              ],
+            },
+          },
+        },
+      ]),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )) as typeof fetch;
+
+  try {
+    const report = await migrator.importFromSpaceShard('http://mock-shard/api');
+    assert.equal(report.tasksImported, 1);
+    const tasks = await space.listTasks();
+    assert.ok(tasks.some((t) => t.id === 'bounty-34-ansy-alisa-visual-cards-and-vibe-art'));
+    assert.ok(!tasks.some((t) => t.id === 'bounty-29-ansy-alisa-visual-cards-and-vibe-art'));
+    const b32 = tasks.find((t) => t.id === 'bounty-32-timelines-chat-windows-desktop')!;
+    assert.equal(b32.title, 'timelines-chat');
+    assert.equal(b32.status, 'IN_PROGRESS');
+
+    const preview = await space.getNextBountyId('Очередной квест');
+    assert.equal(preview.nextNumber, 35);
+    assert.equal(preview.id, 'bounty-35-ocherednoy-kvest');
+
+    const autoCreated = await space.upsertTask({
+      title: 'Storage fee test',
+      towerElement: 'WATER',
+      rewardAmount: 300,
+    });
+    assert.equal(autoCreated.id, 'bounty-35-storage-fee-test');
+
+    const mcpNext: any = await mcp.executeTool('space_next_task_id', { title: 'Next Lot' });
+    assert.equal(mcpNext.nextNumber, 36);
+    assert.equal(mcpNext.id, 'bounty-36-next-lot');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
