@@ -1,0 +1,95 @@
+name: lemon-economy
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: lemon-economy-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lemon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lemon_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-lemon_economy_db}
+    ports:
+      - "${POSTGRES_PORT:-5443}:5432"
+    volumes:
+      - lemon_economy_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lemon} -d ${POSTGRES_DB:-lemon_economy_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: lemon-economy-api:latest
+    container_name: lemon-economy-api
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${API_PORT:-3020}:3020"
+    environment:
+      NODE_ENV: production
+      PORT: 3020
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lemon}:${POSTGRES_PASSWORD:-lemon_dev_password}@postgres:5432/${POSTGRES_DB:-lemon_economy_db}
+      SPACE_SHARD_URL: ${SPACE_SHARD_URL:-http://host.docker.internal:4328/api}
+      NATS_URL: ${NATS_URL:-nats://host.docker.internal:4222}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1,postgres,host.docker.internal}"
+      no_proxy: "${NO_PROXY:-localhost,127.0.0.1,postgres,host.docker.internal}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3020/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mcp:
+    image: lemon-economy-api:latest
+    container_name: lemon-economy-mcp
+    restart: unless-stopped
+    ports:
+      - "${MCP_PORT:-4329}:4329"
+    environment:
+      NODE_ENV: production
+      MCP_PORT: 4329
+      ECONOMY_API_URL: http://api:3020/api
+      NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1,api,postgres}"
+      no_proxy: "${NO_PROXY:-localhost,127.0.0.1,api,postgres}"
+    command: ["node", "dist/mcp/economy-mcp.http.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4329/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    image: lemon-economy-web:latest
+    container_name: lemon-economy-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-4220}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  lemon_economy_pgdata:

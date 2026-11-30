@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/The-Lemon-Team/lemon-projectarium/master/schemas/projectarium.schema.json",
+  "projectName": "Lemon Economy",
+  "projectSlug": "lemon-economy",
+  "neuronWorkspace": "workspace.lemon-economy",
+  "ports": {
+    "web": 4220,
+    "api": 3020,
+    "mcp": 4329,
+    "db": 5443
+  },
+  "environment": "production",
+  "networkMode": "local",
+  "apps": [
+    {
+      "appName": "Lemon Economy API",
+      "port": 3020,
+      "healthUrl": "http://localhost:3020/api/health",
+      "framework": "NestJS + PostgreSQL 16 (ltree) + Double-Entry Ledger",
+      "role": "api",
+      "description": "Double-Entry Economy Ledger, ltree Transaction Trees, Tower Showcases & Sandbox Schema API"
+    },
+    {
+      "appName": "Lemon Economy Web UI",
+      "port": 4220,
+      "healthUrl": "http://localhost:4220/",
+      "framework": "Angular 18 Standalone + Tailwind CSS",
+      "role": "web",
+      "description": "Tower Canvases, Transaction Tree Explorer, Sandbox Diff & Reusable @lemon/economy-ui Showcase"
+    },
+    {
+      "appName": "Lemon Economy MCP",
+      "port": 4329,
+      "healthUrl": "http://localhost:4329/health",
+      "framework": "Node.js Streamable HTTP MCP",
+      "role": "mcp",
+      "description": "Lemon Economy MCP Server (12 tools: ledger, space towers, sandbox clone/simulate/reset)"
+    },
+    {
+      "appName": "Lemon Economy DB",
+      "port": 5443,
+      "healthUrl": "postgresql://localhost:5443/lemon_economy_db",
+      "framework": "PostgreSQL 16 + ltree",
+      "role": "db",
+      "description": "Isolated schemas: public (live ledger) and sandbox (vacuum simulation ledger)"
+    }
+  ]
+}

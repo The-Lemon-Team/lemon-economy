@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.angular
+**/.angular
+coverage
+*.log
+.env
+**/.env
+.env.*
+!.env.example
+projectarium.json
+server/.docker-deps

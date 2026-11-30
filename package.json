@@ -1,0 +1,21 @@
+{
+  "name": "lemon-economy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone Economy Ledger, Transaction Tree, Tower Showcases & Reusable UI Components for the Lemon Ecosystem",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/The-Lemon-Team/lemon-economy.git"
+  },
+  "scripts": {
+    "build:sdk": "npm --prefix packages/economy-sdk run build",
+    "build:server": "npm --prefix server run build",
+    "build:web": "npm --prefix web run build",
+    "build": "npm run build:sdk && npm run build:server && npm run build:web",
+    "test:server": "npm --prefix server test",
+    "test:web": "npm --prefix web run test:ci",
+    "start:server": "npm --prefix server run start:dev",
+    "start:web": "npm --prefix web start",
+    "migrate:space-shard": "npm --prefix server run migrate:space-shard"
+  }
+}
