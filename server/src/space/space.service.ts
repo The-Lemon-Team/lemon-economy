@@ -8,6 +8,7 @@ import {
   SpaceAssetView,
   SpaceLotView,
   SpaceTaskView,
+  TasksBoardMigrationReport,
   TowerCardView,
   TowerElement,
 } from '@lemon/economy-sdk';
@@ -68,6 +69,7 @@ interface SpaceMemoryStore {
   achievements: Map<string, AchievementView>;
   assets: Map<string, SpaceAssetView>;
   towerOpen: Map<TowerElement, boolean>;
+  towerTasksBoard: Map<TowerElement, string>;
 }
 
 @Injectable()
@@ -105,6 +107,9 @@ export class SpaceService implements OnModuleInit {
         ['FIRE', true],
         ['AIR', true],
       ]),
+      towerTasksBoard: new Map<TowerElement, string>(
+        TOWER_DEFINITIONS.map((d) => [d.towerElement, d.tasksBoardId]),
+      ),
     };
   }
 
@@ -120,6 +125,7 @@ export class SpaceService implements OnModuleInit {
       achievements: new Map(),
       assets: new Map(),
       towerOpen: new Map(src.towerOpen),
+      towerTasksBoard: new Map(src.towerTasksBoard),
     };
     for (const [id, v] of src.tasks.entries()) target.tasks.set(id, structuredClone(v));
     for (const [id, v] of src.lots.entries()) target.lots.set(id, structuredClone(v));
@@ -151,8 +157,11 @@ export class SpaceService implements OnModuleInit {
   async seedSpaceInDb(): Promise<void> {
     for (const def of TOWER_DEFINITIONS) {
       await this.db.query(
-        `INSERT INTO space_tower_states (tower_element, is_open) VALUES ($1, TRUE) ON CONFLICT DO NOTHING`,
-        [def.towerElement],
+        `INSERT INTO space_tower_states (tower_element, is_open, tasks_board_id)
+         VALUES ($1, TRUE, $2)
+         ON CONFLICT (tower_element) DO UPDATE SET
+           tasks_board_id = COALESCE(space_tower_states.tasks_board_id, EXCLUDED.tasks_board_id)`,
+        [def.towerElement, def.tasksBoardId],
       );
     }
     for (const ach of INITIAL_ACHIEVEMENTS_SEED) {
@@ -179,14 +188,14 @@ export class SpaceService implements OnModuleInit {
   }
 
   async getOverview(): Promise<EconomyOverviewView> {
-    const [accounts, recentTransactions, tasks, lots, achievements, assets, openMap] = await Promise.all([
+    const [accounts, recentTransactions, tasks, lots, achievements, assets, towerState] = await Promise.all([
       this.ledger.listAccounts(),
       this.ledger.listTransactions({ limit: 200 }),
       this.listTasks(),
       this.listLots(),
       this.listAchievements(),
       this.listAssets(),
-      this.getTowerOpenMap(),
+      this.getTowerStateMaps(),
     ]);
 
     const transactionForest = buildTransactionForest(recentTransactions);
@@ -198,7 +207,9 @@ export class SpaceService implements OnModuleInit {
         towerElement: def.towerElement,
         title: def.title,
         subtitle: def.subtitle,
-        isOpen: openMap.get(def.towerElement) ?? true,
+        isOpen: towerState.openMap.get(def.towerElement) ?? true,
+        tasksBoardId: towerState.tasksBoardMap.get(def.towerElement) ?? def.tasksBoardId,
+        timelinesBoardId: def.timelinesBoardId,
         towerAccount: bal.towerAccount,
         memberAccounts: bal.memberAccounts,
         ownBalances: bal.ownBalances,
@@ -608,14 +619,65 @@ export class SpaceService implements OnModuleInit {
     return asset;
   }
 
-  private async getTowerOpenMap(): Promise<Map<TowerElement, boolean>> {
-    if (!this.db.isAvailable) return this.mem.towerOpen;
-    const res = await this.db.query(`SELECT tower_element, is_open FROM space_tower_states`);
-    const out = new Map<TowerElement, boolean>(this.mem.towerOpen);
-    for (const r of res.rows) {
-      out.set(r.tower_element as TowerElement, Boolean(r.is_open));
+  async attachTowerBoard(towerElement: TowerElement, tasksBoardId: string): Promise<TowerCardView> {
+    const normalized = String(towerElement || '').trim().toUpperCase() as TowerElement;
+    const def = TOWER_DEFINITIONS.find((d) => d.towerElement === normalized);
+    if (!def) throw new NotFoundException(`Tower ${towerElement} not found`);
+    const cleanBoardId = tasksBoardId.trim() || def.tasksBoardId;
+
+    if (!this.db.isAvailable) {
+      this.mem.towerTasksBoard.set(normalized, cleanBoardId);
+    } else {
+      await this.db.query(
+        `INSERT INTO space_tower_states (tower_element, is_open, tasks_board_id)
+         VALUES ($1, TRUE, $2)
+         ON CONFLICT (tower_element) DO UPDATE SET
+           tasks_board_id = EXCLUDED.tasks_board_id,
+           updated_at = NOW()`,
+        [normalized, cleanBoardId],
+      );
     }
-    return out;
+
+    this.bus.emit('space', 'tower_board_attached', { towerElement: normalized, tasksBoardId: cleanBoardId }, normalized);
+    return this.getTowerCard(normalized);
+  }
+
+  async migrateTasksToBoards(
+    tasksApiUrl = process.env.LEMON_TASKS_API_URL || 'http://127.0.0.1:3030/api',
+  ): Promise<TasksBoardMigrationReport> {
+    const cleanBase = tasksApiUrl.replace(/\/+$/, '');
+    const tasks = await this.listTasks();
+    const res = await fetch(`${cleanBase}/boards/migrate/economy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tasks }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Failed to migrate tasks to lemon-tasks (${res.status}): ${body}`);
+    }
+    return (await res.json()) as TasksBoardMigrationReport;
+  }
+
+  private async getTowerStateMaps(): Promise<{
+    openMap: Map<TowerElement, boolean>;
+    tasksBoardMap: Map<TowerElement, string>;
+  }> {
+    const openMap = new Map<TowerElement, boolean>(this.mem.towerOpen);
+    const tasksBoardMap = new Map<TowerElement, string>(this.mem.towerTasksBoard);
+    if (!this.db.isAvailable) {
+      return { openMap, tasksBoardMap };
+    }
+    const res = await this.db.query(`SELECT tower_element, is_open, tasks_board_id FROM space_tower_states`);
+    for (const r of res.rows) {
+      const el = r.tower_element as TowerElement;
+      openMap.set(el, Boolean(r.is_open));
+      if (typeof r.tasks_board_id === 'string' && r.tasks_board_id.trim()) {
+        tasksBoardMap.set(el, r.tasks_board_id.trim());
+      }
+    }
+    return { openMap, tasksBoardMap };
   }
 
   private mapTaskRow(r: any): SpaceTaskView {

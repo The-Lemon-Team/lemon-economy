@@ -18,6 +18,11 @@
     "@angular/platform-browser-dynamic": "^18.2.0",
     "@lemon/economy-sdk": "file:../packages/economy-sdk",
     "@lemon/economy-ui": "file:./projects/economy-ui",
+    "@lemon/heroes-sdk": "file:../../lemon-heroes/packages/heroes-sdk",
+    "@lemon/tasks-sdk": "file:../../lemon-tasks/packages/tasks-sdk",
+    "@lemon/tasks-ui": "file:../../lemon-tasks/web/projects/tasks-ui",
+    "@lemon/themes": "file:../../lemon-themes",
+    "@lemon/universe-ui": "file:../../lemon-universe/packages/universe-ui",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.14.10"

@@ -137,9 +137,11 @@ export const ECONOMY_TABLE_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS space_tower_states (
     tower_element TEXT PRIMARY KEY,
     is_open BOOLEAN NOT NULL DEFAULT TRUE,
+    tasks_board_id TEXT,
     resources JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );`,
+  `ALTER TABLE space_tower_states ADD COLUMN IF NOT EXISTS tasks_board_id TEXT;`,
 ];
 
 export const ECONOMY_DDL_STATEMENTS: string[] = [

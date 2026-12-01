@@ -33,6 +33,22 @@ export class SpaceController {
     return this.space.getTowerCard(tower.toUpperCase() as TowerElement);
   }
 
+  @Patch('towers/:tower/board')
+  @ApiOperation({ summary: 'Attach a Lemon Tasks board ID to a Tower' })
+  @ApiParam({ name: 'tower', enum: ['GENESIS', 'FIRE', 'AIR', 'WATER', 'EARTH'] })
+  attachTowerBoard(
+    @Param('tower') tower: TowerElement,
+    @Body() body: { tasksBoardId: string },
+  ) {
+    return this.space.attachTowerBoard(tower.toUpperCase() as TowerElement, body.tasksBoardId);
+  }
+
+  @Post('migrate/tasks-boards')
+  @ApiOperation({ summary: 'Migrate SpaceTasks from Lemon Economy into attached Lemon Tasks tower boards' })
+  migrateToTasksBoards(@Body() body?: { tasksApiUrl?: string }) {
+    return this.space.migrateTasksToBoards(body?.tasksApiUrl);
+  }
+
   @Get('tasks/next-id')
   @ApiOperation({ summary: 'Preview next sequential Bounty ID from authoritative :3020 registry' })
   @ApiQuery({ name: 'title', required: false })

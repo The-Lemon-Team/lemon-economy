@@ -151,6 +151,30 @@ export const ECONOMY_MCP_TOOLS = [
     },
   },
   {
+    name: 'space_attach_tasks_board',
+    description: 'Attach a Lemon Tasks board ID to a Tower (GENESIS, EARTH, WATER, FIRE, AIR).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        realm: REALM_PROPERTY,
+        tower: { type: 'string', enum: ['GENESIS', 'EARTH', 'WATER', 'FIRE', 'AIR'] },
+        tasksBoardId: { type: 'string' },
+      },
+      required: ['tower', 'tasksBoardId'],
+    },
+  },
+  {
+    name: 'space_migrate_to_tasks_boards',
+    description: 'Migrate SpaceTask bounties from Lemon Economy into the attached Lemon Tasks tower boards.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        realm: REALM_PROPERTY,
+        tasksApiUrl: { type: 'string' },
+      },
+    },
+  },
+  {
     name: 'economy_sandbox_status',
     description: 'Inspect isolated Sandbox ledger invariants, counts, and Live vs Sandbox balance diffs.',
     inputSchema: { type: 'object', properties: {} },
@@ -272,6 +296,13 @@ export class EconomyMcpExecutor {
               return this.space.attachAsset(payload as any);
             case 'space_migrate_from_shard':
               return this.migrator.importFromSpaceShard(payload.baseUrl);
+            case 'space_attach_tasks_board':
+              return this.space.attachTowerBoard(
+                String(payload.tower || 'GENESIS').toUpperCase() as TowerElement,
+                String(payload.tasksBoardId || ''),
+              );
+            case 'space_migrate_to_tasks_boards':
+              return this.space.migrateTasksToBoards(payload.tasksApiUrl);
             default:
               throw new Error(`Unknown MCP tool: ${name}`);
           }

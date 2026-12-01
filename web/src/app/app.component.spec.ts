@@ -11,6 +11,8 @@ const MOCK_OVERVIEW: EconomyOverviewView = {
       title: 'Башня Воды (Water)',
       subtitle: 'Потоки и Mediators',
       isOpen: true,
+      tasksBoardId: 'board-tower-water',
+      timelinesBoardId: 'board-tower-water',
       towerAccount: {
         id: 'acc:tower:WATER',
         ownerType: 'TOWER',
@@ -100,6 +102,37 @@ describe('AppComponent', () => {
         .flush([]);
     }
     await fixture.whenStable();
+    for (const board of [
+      'board-tower-genesis',
+      'board-tower-earth',
+      'board-tower-water',
+      'board-tower-fire',
+      'board-tower-air',
+    ]) {
+      for (const req of httpMock.match(`http://localhost:3030/api/boards/${board}`)) {
+        req.flush({
+          board: {
+            id: board,
+            slug: board.replace(/^board-/, ''),
+            title: board,
+            description: null,
+            keyPrefix: 'TWR',
+            columns: [{ id: 'TODO', title: 'К выполнению', color: 'sky', order: 0 }],
+            towerElement: board === 'board-tower-genesis' ? 'GENESIS' : board.replace('board-tower-', '').toUpperCase(),
+            seasonsStreamSlug: 'lemon-tasks',
+            seasonsFeedSlug: `tasks-${board}`,
+            defaultFlowId: null,
+            timelineBoardId: null,
+            tasksCount: 0,
+            createdAt: '2026-12-01T00:00:00.000Z',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+          tasks: [],
+          accounts: [],
+        });
+      }
+    }
+    await fixture.whenStable();
     fixture.detectChanges();
   });
 
@@ -107,9 +140,10 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
-  it('renders tower cards, transaction totals, and sandbox switcher', () => {
+  it('renders tower cards, attached task board badge, transaction totals, and sandbox switcher', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.textContent).toContain('Башня Воды (Water)');
+    expect(el.textContent).toContain('board-tower-water');
     expect(el.textContent).toContain('600 AP');
     expect(el.textContent).toContain('SANDBOX (Вакуум)');
   });

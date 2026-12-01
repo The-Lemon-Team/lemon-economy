@@ -147,11 +147,22 @@ export interface SpaceAssetView {
   createdAt: string;
 }
 
+export interface TasksBoardMigrationReport {
+  sourceUrl: string;
+  boardsEnsured: string[];
+  tasksScanned: number;
+  tasksMigrated: number;
+  tasksSkipped: number;
+  boardMapping: Record<string, string>;
+}
+
 export interface TowerCardView {
   towerElement: TowerElement;
   title: string;
   subtitle: string;
   isOpen: boolean;
+  tasksBoardId?: string;
+  timelinesBoardId?: string;
   towerAccount: EconomyAccountView;
   memberAccounts: EconomyAccountView[];
   ownBalances: Record<string, number>;

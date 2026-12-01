@@ -20,7 +20,9 @@
     "lib": ["ES2022", "dom"],
     "paths": {
       "@lemon/economy-sdk": ["../packages/economy-sdk/src/index.ts"],
-      "@lemon/economy-ui": ["./projects/economy-ui/src/index.ts"]
+      "@lemon/economy-ui": ["./projects/economy-ui/src/index.ts"],
+      "@lemon/tasks-sdk": ["../../lemon-tasks/packages/tasks-sdk/src/index.ts"],
+      "@lemon/tasks-ui": ["../../lemon-tasks/web/projects/tasks-ui/src/index.ts"]
     }
   },
   "angularCompilerOptions": {

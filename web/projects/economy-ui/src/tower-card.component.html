@@ -15,6 +15,18 @@
         >
           {{ card().isOpen ? 'ОТКРЫТО' : 'ЗАКРЫТО' }}
         </span>
+        @if (card().tasksBoardId) {
+          @if (attachedBoardUrl(); as url) {
+            <a
+              [href]="url"
+              target="_blank"
+              rel="noopener"
+              class="rounded-md border border-indigo-400/35 bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-200 hover:bg-indigo-500/25"
+            >
+              📋 {{ card().tasksBoardId }} ↗
+            </a>
+          }
+        }
       </div>
       <h3 class="mt-1.5 text-sm font-bold text-white">{{ card().title }}</h3>
       <p class="text-[11px] text-slate-400">{{ card().subtitle }}</p>
@@ -61,7 +73,7 @@
       class="rounded-lg px-2 py-1 font-medium transition"
       [class]="activeTab() === 'TASKS' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:bg-slate-800'"
     >
-      Витрина задач ({{ card().tasks.length }})
+      Доска задач ({{ tasksCount() }})
     </button>
     <button
       type="button"
@@ -146,33 +158,73 @@
     }
 
     @if (activeTab() === 'TASKS') {
-      <div class="flex justify-end">
-        <button
-          type="button"
-          (click)="addTaskClicked.emit(card().towerElement)"
-          class="rounded-lg bg-indigo-500/20 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/30"
-        >
-          + Добавить задание
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-[11px] text-slate-300">
+          @if (tasksWorkspace(); as ws) {
+            <span class="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-200">
+              {{ ws.board.keyPrefix }}
+            </span>
+            <span class="font-semibold text-white">{{ ws.board.title }}</span>
+          } @else {
+            <span class="text-slate-400">
+              Доска: <code>{{ card().tasksBoardId || 'не привязана' }}</code>
+            </span>
+          }
+        </div>
+        <div class="flex items-center gap-1.5">
+          @if (attachedBoardUrl(); as url) {
+            <a
+              [href]="url"
+              target="_blank"
+              rel="noopener"
+              class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+            >
+              Открыть в Lemon Tasks ↗
+            </a>
+          }
+          <button
+            type="button"
+            (click)="addTaskClicked.emit(card().towerElement)"
+            class="rounded-lg bg-indigo-500/20 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/30"
+          >
+            + Добавить задание
+          </button>
+        </div>
       </div>
-      <div class="max-h-72 space-y-2 overflow-y-auto pr-1">
-        @for (t of card().tasks; track t.id) {
-          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-xs">
-            <div class="flex items-start justify-between gap-2">
-              <span class="font-semibold text-slate-100">{{ t.title }}</span>
-              <span class="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-                {{ t.rewardAmount }} {{ t.currency }}
-              </span>
+
+      @if (tasksWorkspace(); as ws) {
+        <div class="h-[360px] overflow-hidden rounded-xl border border-slate-800 bg-slate-950/70">
+          <lemon-tasks-board
+            [board]="ws.board"
+            [tasks]="ws.tasks"
+            [accounts]="ws.accounts"
+            (addTaskInColumn)="addTaskInBoardColumn.emit({ tower: card().towerElement, boardId: ws.board.id, columnId: $event })"
+            (taskMoved)="taskMovedOnBoard.emit({ boardId: ws.board.id, taskId: $event.taskId, status: $event.status })"
+            (tasksReordered)="tasksReorderedOnBoard.emit($event)"
+            (todoToggled)="todoToggledOnBoard.emit({ boardId: ws.board.id, taskId: $event.taskId, todoId: $event.todoId })"
+            (taskSelected)="boardTaskSelected.emit({ boardId: ws.board.id, task: $event })"
+          />
+        </div>
+      } @else {
+        <div class="max-h-72 space-y-2 overflow-y-auto pr-1">
+          @for (t of card().tasks; track t.id) {
+            <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <span class="font-semibold text-slate-100">{{ t.title }}</span>
+                <span class="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                  {{ t.rewardAmount }} {{ t.currency }}
+                </span>
+              </div>
+              <div class="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
+                <span>{{ t.status }}</span>
+                @if (t.assigneeActorId) {
+                  <span>· {{ t.assigneeActorId }}</span>
+                }
+              </div>
             </div>
-            <div class="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
-              <span>{{ t.status }}</span>
-              @if (t.assigneeActorId) {
-                <span>· {{ t.assigneeActorId }}</span>
-              }
-            </div>
-          </div>
-        }
-      </div>
+          }
+        </div>
+      }
     }
 
     @if (activeTab() === 'LOTS') {

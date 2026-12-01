@@ -10,14 +10,24 @@ import {
   SpaceAssetView,
   SpaceLotView,
   SpaceTaskView,
+  TasksBoardMigrationReport,
   TowerElement,
   TransactionTreeNode,
 } from '@lemon/economy-sdk';
 import { CompactTimelineNote } from '@lemon/economy-ui';
+import { BoardWorkspaceView, TaskReorderItem } from '@lemon/tasks-sdk';
 import { firstValueFrom } from 'rxjs';
 
 const TOWER_BOARDS: Record<TowerElement, string> = {
   GENESIS: 'board-lemon-space',
+  EARTH: 'board-tower-earth',
+  WATER: 'board-tower-water',
+  FIRE: 'board-tower-fire',
+  AIR: 'board-tower-air',
+};
+
+const TOWER_TASKS_BOARDS: Record<TowerElement, string> = {
+  GENESIS: 'board-tower-genesis',
   EARTH: 'board-tower-earth',
   WATER: 'board-tower-water',
   FIRE: 'board-tower-fire',
@@ -44,6 +54,13 @@ export class EconomyApiService {
     WATER: [],
     FIRE: [],
     AIR: [],
+  });
+  readonly towerWorkspaces = signal<Record<TowerElement, BoardWorkspaceView | null>>({
+    GENESIS: null,
+    EARTH: null,
+    WATER: null,
+    FIRE: null,
+    AIR: null,
   });
 
   private sse: EventSource | null = null;
@@ -119,6 +136,135 @@ export class EconomyApiService {
       }),
     );
     this.towerNotes.set(next);
+  }
+
+  private resolveTasksApiBase(tasksBase?: string): string {
+    return (
+      tasksBase ||
+      (typeof window !== 'undefined' ? window.localStorage.getItem('lemon_tasks_api') : null) ||
+      'http://localhost:3030/api'
+    ).replace(/\/+$/, '');
+  }
+
+  async loadTowerBoards(tasksBase?: string): Promise<void> {
+    const resolvedBase = this.resolveTasksApiBase(tasksBase);
+    const towers = this.overview()?.towers ?? [];
+    const boardIdMap: Record<TowerElement, string> = { ...TOWER_TASKS_BOARDS };
+    for (const t of towers) {
+      if (t.tasksBoardId) {
+        boardIdMap[t.towerElement] = t.tasksBoardId;
+      }
+    }
+
+    const entries = Object.entries(boardIdMap) as Array<[TowerElement, string]>;
+    const next: Record<TowerElement, BoardWorkspaceView | null> = {
+      GENESIS: null,
+      EARTH: null,
+      WATER: null,
+      FIRE: null,
+      AIR: null,
+    };
+
+    await Promise.all(
+      entries.map(async ([tower, boardId]) => {
+        try {
+          next[tower] = await firstValueFrom(
+            this.http.get<BoardWorkspaceView>(
+              `${resolvedBase}/boards/${encodeURIComponent(boardId)}`,
+            ),
+          );
+        } catch {
+          next[tower] = null;
+        }
+      }),
+    );
+
+    this.towerWorkspaces.set(next);
+  }
+
+  async createTowerBoardTask(
+    tower: TowerElement,
+    payload: Record<string, unknown>,
+    status = 'TODO',
+    tasksBase?: string,
+  ): Promise<void> {
+    const resolvedBase = this.resolveTasksApiBase(tasksBase);
+    const boardId =
+      this.overview()?.towers.find((t) => t.towerElement === tower)?.tasksBoardId ??
+      TOWER_TASKS_BOARDS[tower];
+    const rewardLine =
+      payload['rewardAmount'] && payload['currency']
+        ? `Награда: ${payload['rewardAmount']} ${payload['currency']}`
+        : '';
+    const desc = [String(payload['description'] || '').trim(), rewardLine]
+      .filter(Boolean)
+      .join('\n');
+    const assignee = payload['assigneeActorId'] ? String(payload['assigneeActorId']) : null;
+
+    await firstValueFrom(
+      this.http.post(`${resolvedBase}/tasks`, {
+        boardId,
+        title: String(payload['title'] || '').trim(),
+        description: desc || undefined,
+        status,
+        towerElement: tower,
+        ...(assignee ? { performers: [{ actorId: assignee, role: 'LEAD' }] } : {}),
+      }),
+    );
+    await this.loadTowerBoards(resolvedBase);
+  }
+
+  async moveTowerTask(
+    boardId: string,
+    taskId: string,
+    status: string,
+    tasksBase?: string,
+  ): Promise<void> {
+    const resolvedBase = this.resolveTasksApiBase(tasksBase);
+    await firstValueFrom(
+      this.http.patch(`${resolvedBase}/tasks/${encodeURIComponent(taskId)}`, { status }),
+    );
+    await this.loadTowerBoards(resolvedBase);
+  }
+
+  async reorderTowerTasks(
+    boardId: string,
+    items: TaskReorderItem[],
+    tasksBase?: string,
+  ): Promise<void> {
+    const resolvedBase = this.resolveTasksApiBase(tasksBase);
+    await firstValueFrom(
+      this.http.post(`${resolvedBase}/boards/${encodeURIComponent(boardId)}/tasks/reorder`, {
+        items,
+      }),
+    );
+    await this.loadTowerBoards(resolvedBase);
+  }
+
+  async toggleTowerTaskTodo(
+    taskId: string,
+    todoId: string,
+    tasksBase?: string,
+  ): Promise<void> {
+    const resolvedBase = this.resolveTasksApiBase(tasksBase);
+    await firstValueFrom(
+      this.http.post(
+        `${resolvedBase}/tasks/${encodeURIComponent(taskId)}/todos/${encodeURIComponent(todoId)}/toggle`,
+        {},
+      ),
+    );
+    await this.loadTowerBoards(resolvedBase);
+  }
+
+  async migrateSpaceTasksToBoards(): Promise<TasksBoardMigrationReport> {
+    const report = await firstValueFrom(
+      this.http.post<TasksBoardMigrationReport>(
+        this.realmUrl('/space/migrate/tasks-boards'),
+        {},
+      ),
+    );
+    await Promise.all([this.loadAll(), this.loadTowerBoards()]);
+    return report;
   }
 
   connectStream(): void {

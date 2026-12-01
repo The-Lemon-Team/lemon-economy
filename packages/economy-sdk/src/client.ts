@@ -8,6 +8,7 @@ import {
   SpaceAssetView,
   SpaceLotView,
   SpaceTaskView,
+  TasksBoardMigrationReport,
   TowerCardView,
   TowerElement,
 } from './types';
@@ -50,6 +51,20 @@ export class LemonEconomyClient {
 
   getTowerCard(tower: TowerElement): Promise<TowerCardView> {
     return this.request(`/space/towers/${encodeURIComponent(tower)}`);
+  }
+
+  attachTowerBoard(tower: TowerElement, tasksBoardId: string): Promise<TowerCardView> {
+    return this.request(`/space/towers/${encodeURIComponent(tower)}/board`, {
+      method: 'PATCH',
+      body: JSON.stringify({ tasksBoardId }),
+    });
+  }
+
+  migrateToTasksBoards(tasksApiUrl?: string): Promise<TasksBoardMigrationReport> {
+    return this.request('/space/migrate/tasks-boards', {
+      method: 'POST',
+      body: JSON.stringify(tasksApiUrl ? { tasksApiUrl } : {}),
+    });
   }
 
   createTransaction(body: Record<string, unknown>): Promise<LedgerTransactionView> {

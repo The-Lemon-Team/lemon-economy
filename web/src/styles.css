@@ -1,3 +1,6 @@
+@import '@lemon/themes/tokens.css';
+@import '@lemon/themes/surfaces.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

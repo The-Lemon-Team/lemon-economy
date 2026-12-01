@@ -385,3 +385,60 @@ test('SpaceService persists multi-currency rewards & source links and SpaceShard
     globalThis.fetch = origFetch;
   }
 });
+
+test('Towers expose attached tasksBoardId and migrateTasksToBoards posts SpaceTasks to Lemon Tasks', async () => {
+  const { space, mcp } = createFixture();
+
+  const overview = await space.getOverview();
+  const byTower = new Map(overview.towers.map((t) => [t.towerElement, t]));
+  assert.equal(byTower.get('GENESIS')?.tasksBoardId, 'board-tower-genesis');
+  assert.equal(byTower.get('FIRE')?.tasksBoardId, 'board-tower-fire');
+  assert.equal(byTower.get('WATER')?.tasksBoardId, 'board-tower-water');
+  assert.equal(byTower.get('AIR')?.tasksBoardId, 'board-tower-air');
+  assert.equal(byTower.get('EARTH')?.tasksBoardId, 'board-tower-earth');
+
+  await space.upsertTask({
+    id: 'bounty-42-water-board',
+    title: 'Migrate Water Task',
+    towerElement: 'WATER',
+    rewardAmount: 250,
+    currency: 'AP',
+  });
+
+  const updatedCard = (await mcp.executeTool('space_attach_tasks_board', {
+    tower: 'WATER',
+    tasksBoardId: 'board-tower-water',
+  })) as any;
+  assert.equal(updatedCard.tasksBoardId, 'board-tower-water');
+
+  let capturedUrl = '';
+  let capturedBody: any = null;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    capturedUrl = String(url);
+    capturedBody = init?.body ? JSON.parse(String(init.body)) : null;
+    return new Response(
+      JSON.stringify({
+        sourceUrl: 'http://mock-tasks/api/boards/migrate/economy',
+        boardsEnsured: [],
+        tasksScanned: 1,
+        tasksMigrated: 1,
+        tasksSkipped: 0,
+        boardMapping: { WATER: 'board-tower-water' },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const report: any = await mcp.executeTool('space_migrate_to_tasks_boards', {
+      tasksApiUrl: 'http://mock-tasks/api',
+    });
+    assert.equal(capturedUrl, 'http://mock-tasks/api/boards/migrate/economy');
+    assert.ok(Array.isArray(capturedBody?.tasks));
+    assert.ok(capturedBody.tasks.some((t: any) => t.id === 'bounty-42-water-board'));
+    assert.equal(report.tasksMigrated, 1);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

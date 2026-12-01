@@ -6,6 +6,7 @@ export interface TowerMetadataSeed {
   subtitle: string;
   defaultResource: string;
   timelinesBoardId: string;
+  tasksBoardId: string;
 }
 
 export const TOWER_DEFINITIONS: TowerMetadataSeed[] = [
@@ -15,6 +16,7 @@ export const TOWER_DEFINITIONS: TowerMetadataSeed[] = [
     subtitle: 'Первичная эмиссия AP / GAP / FP и общий реестр баунти-задач Экосистемы',
     defaultResource: 'AP',
     timelinesBoardId: 'board-lemon-space',
+    tasksBoardId: 'board-tower-genesis',
   },
   {
     towerElement: 'EARTH',
@@ -22,6 +24,7 @@ export const TOWER_DEFINITIONS: TowerMetadataSeed[] = [
     subtitle: 'Дизайн, уют, природа, арбитраж скоупа (Зевс) и венчурный рынок (Миллиардер)',
     defaultResource: 'CLAY',
     timelinesBoardId: 'board-tower-earth',
+    tasksBoardId: 'board-tower-earth',
   },
   {
     towerElement: 'WATER',
@@ -29,6 +32,7 @@ export const TOWER_DEFINITIONS: TowerMetadataSeed[] = [
     subtitle: 'Потоки, Mediators, реактивная шина, психоанализ и связующая магия',
     defaultResource: 'DEW',
     timelinesBoardId: 'board-tower-water',
+    tasksBoardId: 'board-tower-water',
   },
   {
     towerElement: 'FIRE',
@@ -36,6 +40,7 @@ export const TOWER_DEFINITIONS: TowerMetadataSeed[] = [
     subtitle: 'Двигатель системы, Feed Watchers, Потаённые контракты (SpotDrop) и промо',
     defaultResource: 'EMBER',
     timelinesBoardId: 'board-tower-fire',
+    tasksBoardId: 'board-tower-fire',
   },
   {
     towerElement: 'AIR',
@@ -43,6 +48,7 @@ export const TOWER_DEFINITIONS: TowerMetadataSeed[] = [
     subtitle: 'Идейное вдохновение (Vibe-Roomer), архитектура, Карманный космос и точки сбора',
     defaultResource: 'BREEZE',
     timelinesBoardId: 'board-tower-air',
+    tasksBoardId: 'board-tower-air',
   },
 ];
 
