@@ -35,6 +35,7 @@ services:
       PORT: 3020
       DATABASE_URL: postgresql://${POSTGRES_USER:-lemon}:${POSTGRES_PASSWORD:-lemon_dev_password}@postgres:5432/${POSTGRES_DB:-lemon_economy_db}
       SPACE_SHARD_URL: ${SPACE_SHARD_URL:-http://host.docker.internal:4328/api}
+      LEMON_TASKS_API_URL: ${LEMON_TASKS_API_URL:-http://host.docker.internal:3030/api}
       NATS_URL: ${NATS_URL:-nats://host.docker.internal:4222}
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
       NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1,postgres,host.docker.internal}"
